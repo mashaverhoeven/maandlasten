@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
 const APP_DATE = '2026-12-11';
 /* ============ Opslag ============ */
 const KEY = 'budget-app-v1';
@@ -848,7 +848,7 @@ function badges() {
   const late = monthRows(y, m).filter(r => r.late).length;
   const pay = state.orders.filter(o => o.payStatus === 'te-betalen' && o.status !== 'geannuleerd').length;
   const money = state.returns.filter(r => WAITING.includes(r.refund) && r.status !== 'afgewezen').length;
-  [['b-fixed', late], ['b-orders', pay], ['b-returns', money]].forEach(([id, v]) => { const b = document.getElementById(id); b.hidden = !v; b.textContent = v; });
+  [['b-fixed', late], ['b-orders', 0], ['b-returns', money]].forEach(([id, v]) => { const b = document.getElementById(id); b.hidden = !v; b.textContent = v; });
 }
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
