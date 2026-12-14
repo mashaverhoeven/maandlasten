@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.14';
+const APP_VERSION = '1.15';
 const APP_DATE = '2026-12-11';
 /* ============ Opslag ============ */
 const KEY = 'budget-app-v1';
@@ -103,7 +103,7 @@ const activeIn = (fc, y, m) => (fc.months || []).includes(debitYM(fc, y, m)[1]);
 let tab = 'fixed';
 let now = new Date();
 let [viewY, viewM] = budgetMonthOf(now);
-let orderFilter = 'open', returnFilter = 'open', fixedMode = 'month';
+let orderFilter = 'open', returnFilter = 'open', fixedMode = 'month', paidOpen = false;
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1800); }
 function openSheet(html, onMount) { $('#sheet-body').innerHTML = html; $('#sheet').classList.add('on'); $('#scrim').classList.add('on'); $('#sheet').scrollTop = 0; onMount && onMount($('#sheet-body')); }
@@ -225,7 +225,8 @@ function renderFixedMonth() {
           <div class="opentotal"><span>Totaal nog te betalen</span><b class="num">${eur(openSum)}</b></div>` : '')
         + (!rows.length && !once.length ? '<div class="emptystate">Geen uitgaven in deze maand.</div>' : '')
         + `<div class="addrow three"><button class="addbtn2" id="addOnce">＋ Eenmalig</button><button class="addbtn2" id="addFixed">＋ Maandelijks</button><button class="addbtn2" id="addYearly">＋ Jaarlijks</button></div>`
-        + (dn.length ? `<div class="section-h big">Betaald</div><div class="list" data-sortable="done">${dn.map(e => e.html).join('')}</div>` : ''); })()}
+        + (dn.length ? `<button class="section-h big collapse ${paidOpen ? 'open' : ''}" id="paidToggle"><span>Betaald</span><span class="meta"><span class="num">${dn.length} · ${eur(dn.reduce((s, e) => s + e.amt, 0))}</span><span class="chev">›</span></span></button>
+          ${paidOpen ? `<div class="list" data-sortable="done">${dn.map(e => e.html).join('')}</div>` : ''}` : ''); })()}
     <div class="summary" style="margin-top:18px">
       <div class="row"><div><div class="k">Totaal uitgaven deze maand</div><div class="big num">${eur(all)}</div></div>
       <div style="text-align:right"><div class="k">${done.length + once.filter(o => o.paid).length} van ${rows.length + once.length} betaald</div><div class="num" style="font-weight:600">${pct}%</div></div></div>
@@ -246,6 +247,7 @@ function renderFixedMonth() {
   const cm = $('#curM'); if (cm) cm.onclick = () => { [viewY, viewM] = budgetMonthOf(now); render(); };
   $('#addFixed').onclick = () => editFixed(null, 'monthly');
   $('#addYearly').onclick = () => editFixed(null, 'yearly');
+  const pt = $('#paidToggle'); if (pt) pt.onclick = () => { paidOpen = !paidOpen; render(); };
   $('#v-fixed').querySelectorAll('[data-sortable]').forEach(l => makeSortable(l, keys => {
     keys.forEach((key, i) => { const [t, id] = key.split(':'); const obj = t === 'o' ? state.oneoffs.find(x => x.id === id) : state.fixed.find(x => x.id === id); if (obj) obj.sort = i; });
     save(); render();
