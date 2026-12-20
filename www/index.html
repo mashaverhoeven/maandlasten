@@ -27,14 +27,18 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
-body{padding-top:var(--safe-t);padding-bottom:calc(76px + var(--safe-b));min-height:100vh}
+body{padding-top:var(--safe-t);padding-bottom:calc(76px + var(--safe-b));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 header.top{padding:18px 18px 6px}
 header.top h1{margin:0;font-size:30px;letter-spacing:-.02em;font-weight:700}
 header.top .sub{color:var(--muted);font-size:14px;margin-top:2px}
-main{padding:6px 14px 20px}
+main{padding:6px 14px 14px;flex:1;display:flex;flex-direction:column}
 .view{display:none}.view.active{display:block}
+#v-fixed.active{display:flex;flex-direction:column;flex:1}
+.bottomzone{margin-top:auto;padding-top:28px}
+.bottomzone .addrow{margin:0 0 10px}
+.bottomzone .donecard{margin:0 0 8px}
 
 /* month switcher */
 .monthbar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}

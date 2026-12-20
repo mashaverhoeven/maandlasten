@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.17';
+const APP_VERSION = '1.18';
 const APP_DATE = '2026-12-11';
 /* ============ Opslag ============ */
 const KEY = 'budget-app-v1';
@@ -240,20 +240,13 @@ function renderFixedMonth() {
       return (op.length ? `<div class="section-h big">Nog te betalen</div><div class="list" data-sortable="open">${op.map(e => e.html).join('')}</div>
           <div class="opentotal"><span>Totaal nog te betalen</span><b class="num">${eur(openSum)}</b></div>` : '')
         + (!rows.length && !once.length ? '<div class="emptystate">Geen uitgaven in deze maand.</div>' : '')
-        + `<div class="addrow three"><button class="addbtn2" id="addOnce">＋ Eenmalig</button><button class="addbtn2" id="addFixed">＋ Maandelijks</button><button class="addbtn2" id="addYearly">＋ Jaarlijks</button></div>`
+        + `<div class="bottomzone"><div class="addrow three"><button class="addbtn2" id="addOnce">＋ Eenmalig</button><button class="addbtn2" id="addFixed">＋ Maandelijks</button><button class="addbtn2" id="addYearly">＋ Jaarlijks</button></div>`
         + ((op.length + dn.length) ? `<div class="donecard">
             <button class="fold" id="paidToggle" ${dn.length ? '' : 'disabled'} aria-expanded="${paidOpen}"><span class="dh">Betaald <span class="cnt">(${dn.length})</span></span>${dn.length ? `<span class="foldlink">${paidOpen ? 'Verbergen ▾' : 'Tonen ›'}</span>` : ''}</button>
             <div class="prog"><div class="bar"><i style="width:${op.length + dn.length ? Math.round(dn.length / (op.length + dn.length) * 100) : 0}%"></i></div><span class="num">${dn.length} van ${op.length + dn.length} · ${eur(dn.reduce((s, e) => s + e.amt, 0))}</span></div>
           </div>
-          ${paidOpen && dn.length ? `<div class="list" data-sortable="done">${dn.map(e => e.html).join('')}</div>` : ''}` : ''); })()}
-    <div class="summary" style="margin-top:18px">
-      <div class="row"><div><div class="k">Totaal uitgaven deze maand</div><div class="big num">${eur(all)}</div></div>
-      <div style="text-align:right"><div class="k">${done.length + once.filter(o => o.paid).length} van ${rows.length + once.length} betaald</div><div class="num" style="font-weight:600">${pct}%</div></div></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="trio" style="grid-template-columns:1fr 1fr"><div>Vaste lasten<b class="num">${eur(total)}</b></div><div>Eenmalig<b class="num">${eur(onceTotal)}</b></div></div>
-      <div class="trio" style="grid-template-columns:1fr 1fr;margin-top:8px"><div>Betaald<b class="num">${eur(allPaid)}</b></div><div>Nog te betalen<b class="num">${eur(all - allPaid)}</b></div></div>
-      ${missing ? `<div class="k" style="margin-top:10px;color:var(--warn)">${missing} ${missing === 1 ? 'regel heeft' : 'regels hebben'} nog geen bedrag en ${missing === 1 ? 'telt' : 'tellen'} niet mee</div>` : ''}
-    </div>
+          ${paidOpen && dn.length ? `<div class="list" data-sortable="done">${dn.map(e => e.html).join('')}</div>` : ''}` : '')
+        + `</div>`; })()}
 `;
 
   bindSeg();
@@ -879,7 +872,7 @@ function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + tab));
   $('#title').textContent = TITLES[tab];
-  $('#subtitle').textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#subtitle').textContent = ''; $('#subtitle').hidden = true;
   ({ fixed: renderFixed, orders: renderOrders, returns: renderReturns, settings: renderSettings })[tab]();
   badges();
 }
