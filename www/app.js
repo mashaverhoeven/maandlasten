@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.20';
+const APP_VERSION = '1.21';
 const APP_DATE = '2026-12-11';
 /* ============ Opslag ============ */
 const KEY = 'budget-app-v1';
@@ -723,9 +723,6 @@ function renderReturns() {
     ${act.length ? `<div class="section-h big">Lopend</div><div class="list">${act.map(row).join('')}</div>`
       : `<div class="emptystate">${state.returns.length ? 'Geen lopende retouren.' : 'Nog geen retouren.<br>Tip: open een bestelling en tik op "Retour aanmelden".'}</div>`}
     <div class="bottomzone">
-      <div class="summary" style="margin:0 0 10px"><div class="row"><div><div class="k">Nog terug te krijgen</div><div class="big num">${eur(owed)}</div></div>
-        <div style="text-align:right"><div class="k">Lopende retouren</div><div class="num" style="font-weight:600">${act.length}</div></div></div>
-        ${klarnaSum ? `<div class="k" style="margin-top:10px">Nog te verrekenen in Klarna: <b style="color:var(--ink)" class="num">${eur(klarnaSum)}</b></div>` : ''}</div>
       <div class="addrow one"><button class="addbtn2" id="addRet">＋ Retour toevoegen</button></div>
       ${state.returns.length ? `<div class="donecard">
         <button class="fold" id="rArchToggle" ${arch.length ? '' : 'disabled'} aria-expanded="${retArchOpen}"><span class="dh">Afgerond <span class="cnt">(${arch.length})</span></span>${arch.length ? `<span class="foldlink">${retArchOpen ? 'Verbergen ▾' : 'Tonen ›'}</span>` : ''}</button>
