@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.16';
+const APP_VERSION = '1.17';
 const APP_DATE = '2026-12-11';
 /* ============ Opslag ============ */
 const KEY = 'budget-app-v1';
@@ -112,6 +112,22 @@ $('#scrim').onclick = closeSheet;
 
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
 
+/* Beloning: een bordeauxrood hartje springt naar voren als je iets afvinkt (zoals in de Takenapp) */
+const HEART_PATH = 'M50 89C39 81 15 66 9.5 45 5.5 28 15 12.5 30.5 12.5 41 12.8 47.5 20 51 29.5 55 19 63 10.5 75.5 11.2 90 12 98 26.5 92.5 44 86.5 63 63.5 79.5 50 89Z';
+const HEART = `<svg viewBox="0 0 100 100"><path d="${HEART_PATH}"/></svg>`;
+const HEART_BIG = `<svg viewBox="0 0 100 100"><path d="${HEART_PATH}"/><path class="shine" d="M20 33c1-9 8-14 15-12"/></svg>`;
+function celebrate() {
+  if (state.settings && state.settings.heart === false) return;
+  document.querySelectorAll('.heartpop').forEach(x => x.remove());
+  const box = document.createElement('div'); box.className = 'heartpop';
+  const minis = Array.from({ length: 7 }, (_, i) => {
+    const a = (i / 7) * Math.PI * 2 + Math.random() * .5, r = 120 + Math.random() * 60;
+    return `<i style="--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r)}px;--d:${(Math.random() * .12).toFixed(2)}s;--s:${(.45 + Math.random() * .35).toFixed(2)}">${HEART}</i>`;
+  }).join('');
+  box.innerHTML = `<b><span class="ring"></span><span class="ring r2"></span>${HEART_BIG}</b>${minis}`;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2700);
+}
 const GRIP = '<div class="grip" aria-label="Verslepen"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></div>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
@@ -243,7 +259,7 @@ function renderFixedMonth() {
   bindSeg();
   $('#addOnce').onclick = () => editOnce(null);
   $('#v-fixed').querySelectorAll('[data-oncecheck]').forEach(b => b.onclick = e => { e.stopPropagation();
-    const o = state.oneoffs.find(x => x.id === b.dataset.oncecheck); o.paid = !o.paid; save(); render(); toast(o.paid ? `${o.name} betaald` : 'Weer op open gezet'); });
+    const o = state.oneoffs.find(x => x.id === b.dataset.oncecheck); o.paid = !o.paid; save(); render(); toast(o.paid ? `${o.name} betaald` : 'Weer op open gezet'); if (o.paid) celebrate(); });
   $('#v-fixed').querySelectorAll('[data-once]').forEach(el => el.onclick = () => editOnce(el.dataset.once));
   $('#prevM').onclick = () => { viewM--; if (viewM < 1) { viewM = 12; viewY--; } render(); };
   $('#nextM').onclick = () => { viewM++; if (viewM > 12) { viewM = 1; viewY++; } render(); };
@@ -323,7 +339,7 @@ function quickToggle(id) {
   else {
     if (fc.amount == null) { monthSheet(id); return; }
     state.checks[k][id] = { date: defaultPaidDate(fc), amount: null };
-    toast(`${fc.name} afgestreept`);
+    toast(`${fc.name} afgestreept`); celebrate();
   }
   save(); render();
 }
@@ -352,6 +368,7 @@ function monthSheet(id) {
           const amt = parseAmt(root.querySelector('#m-amt').value);
           if (amt == null && fc.amount == null) { toast('Vul een bedrag in'); return; }
           state.checks[k][id] = { date: root.querySelector('#m-date').value || defaultPaidDate(fc), amount: amt };
+          if (!c) setTimeout(celebrate, 150);
         } else delete state.checks[k][id];
         save(); closeSheet(); render();
       };
@@ -393,7 +410,7 @@ function editOnce(id) {
       root.querySelector('#e-save').onclick = () => {
         o.name = root.querySelector('#e-name').value.trim(); if (!o.name) { toast('Vul een omschrijving in'); return; }
         o.amount = parseAmt(root.querySelector('#e-amt').value); if (o.amount == null) { toast('Vul een bedrag in'); return; }
-        o.date = nodate.checked ? '' : dateEl.value; o.month = monthEl.value; o.paid = root.querySelector('#e-paid').checked; o.remark = root.querySelector('#e-remark').value.trim();
+        o.date = nodate.checked ? '' : dateEl.value; o.month = monthEl.value; const wasPaid = !isNew && state.oneoffs.find(x => x.id === o.id).paid; o.paid = root.querySelector('#e-paid').checked; if (o.paid && !wasPaid) setTimeout(celebrate, 150); o.remark = root.querySelector('#e-remark').value.trim();
         if (isNew) state.oneoffs.push(o); else state.oneoffs[state.oneoffs.findIndex(x => x.id === o.id)] = o;
         save(); closeSheet(); render(); toast('Opgeslagen');
       };
@@ -802,9 +819,12 @@ function renderSettings() {
     ${standalone ? '' : `<div class="card"><h3>Op je beginscherm zetten</h3><p>Open deze pagina in Safari, tik op het deel-icoon (vierkant met pijl) en kies <b>Zet op beginscherm</b>. Daarna werkt de app als een gewone app, ook offline.</p></div>`}
     <div class="card"><h3>Track & trace</h3><p>PostNL vraagt bij het volgen van een pakket om je postcode. Vul hem hier één keer in.</p>
       <div class="field" style="margin:0"><label>Postcode</label><input id="s-postcode" value="${esc((state.settings || {}).postcode || '')}" placeholder="1234 AB" autocapitalize="characters"></div></div>
+    <div class="card"><h3>Hartje bij afvinken</h3><p>Als je iets afvinkt, springt er een hartje naar voren als beloning.</p>
+      <label class="toggle" style="margin:0">Hartje tonen <input type="checkbox" id="s-heart" ${(state.settings || {}).heart === false ? '' : 'checked'}></label></div>
     <div class="card"><h3>Over deze app</h3><p class="num" style="margin:0">Maandlasten <b style="color:var(--ink)">versie ${APP_VERSION}</b> · ${fmtDateY(APP_DATE)}<br>${window.Capacitor ? 'iPhone-app' : 'Web-app'}</p></div>
     <div class="card"><h3>Overzicht</h3><p class="num">${state.fixed.length} vaste lasten · ${state.oneoffs.length} eenmalige uitgaven · ${state.orders.length} bestellingen · ${state.returns.length} retouren</p>
       <button class="btn danger" style="padding:0" id="s-reset">Alles wissen en opnieuw beginnen</button></div>`;
+  $('#s-heart').onchange = e => { state.settings = state.settings || {}; state.settings.heart = e.target.checked; save(); if (e.target.checked) celebrate(); };
   const setS = (k, v) => { state.settings = state.settings || {}; state.settings[k] = v; [viewY, viewM] = budgetMonthOf(new Date()); save(); toast('Opgeslagen'); };
   $('#s-start').onchange = e => setS('periodStart', Number(e.target.value));
   $('#s-cut').onchange = e => setS('cutoff', Number(e.target.value));
