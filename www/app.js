@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.19';
+const APP_VERSION = '1.20';
 const APP_DATE = '2026-12-11';
 /* ============ Opslag ============ */
 const KEY = 'budget-app-v1';
@@ -691,39 +691,56 @@ const REFUND = { wachten: ['Geld nog niet terug', 'orange'], deels: ['Deels teru
 const WAITING = ['wachten', 'deels', 'klarna-wacht'];
 const retOpen = r => r.status !== 'afgewezen' && (r.status !== 'afgerond' || WAITING.includes(r.refund));
 
+let retArchOpen = false;
 function renderReturns() {
-  const waiting = state.returns.filter(r => WAITING.includes(r.refund) && r.status !== 'afgewezen');
+  const act = state.returns.filter(r => !r.archived), arch = state.returns.filter(r => r.archived);
+  const byDate = (a, b) => (a.returnDate || '').localeCompare(b.returnDate || '');
+  act.sort(byDate); arch.sort(byDate);
+  const waiting = act.filter(r => WAITING.includes(r.refund) && r.status !== 'afgewezen');
   const owed = waiting.filter(r => r.refund !== 'klarna-wacht').reduce((s, r) => s + Math.max(0, (r.amount || 0) - (r.refundAmount || 0)), 0);
   const klarnaSum = waiting.filter(r => r.refund === 'klarna-wacht').reduce((s, r) => s + (r.amount || 0), 0);
-  let list = state.returns.slice();
-  if (returnFilter === 'open') list = list.filter(retOpen);
-  if (returnFilter === 'money') list = waiting.slice();
-  list.sort((a, b) => (a.returnDate || '').localeCompare(b.returnDate || ''));
   const daysSince = s => s ? Math.floor((new Date() - parseISO(s)) / 864e5) : null;
+  const row = r => {
+    const st = RET_STATUS[r.status] || ['', ''], rf = REFUND[r.refund] || ['', ''];
+    const done = !!r.archived;
+    const ds = daysSince(r.returnDate);
+    const wait = !done && WAITING.includes(r.refund) && ds != null && ds >= 0 ? ` · ${ds === 0 ? 'vandaag' : ds + (ds === 1 ? ' dag' : ' dagen') + ' geleden'}` : '';
+    const back = r.refund === 'ontvangen' && r.refundDate ? ` · terug op ${fmtDate(r.refundDate)}` : r.refund === 'klarna-ok' && r.refundDate ? ` · verrekend op ${fmtDate(r.refundDate)}` : '';
+    const ord = r.orderId && state.orders.find(o => o.id === r.orderId);
+    const items = shortItems(r.item);
+    const kDays = ord && ord.dueDate ? Math.round((parseISO(ord.dueDate) - parseISO(today())) / 864e5) : null;
+    const kPill = !done && r.refund === 'klarna-wacht' && r.status !== 'afgewezen' && ord && ord.dueDate ? `<span class="pill ${kDays <= 7 ? 'orange' : ''}">Check Klarna: betalen vóór ${fmtDate(ord.dueDate)}</span>` : '';
+    return `<div class="item ${done ? 'archived' : ''}" data-id="${r.id}">
+      <button class="check ${done ? 'on' : ''}" data-rcheck="${r.id}" aria-label="Afronden">${CHECK_SVG}</button>
+      <div class="main"><div class="t">${esc(r.shop)}</div>
+      ${items ? `<div class="s">${esc(items)}</div>` : ''}
+      <div class="s wrap"><span class="pill ${st[1]}">${st[0]}</span><span class="pill ${rf[1]}">${rf[0]}</span>${kPill}${done ? '' : followPill(r.tracking, r.carrier)}</div>
+      <div class="s">${fmtDate(r.returnDate)}${wait}${back}${ord ? ` · bestelling ${fmtDate(ord.orderDate)}` : ''}</div></div>
+      <div class="amt num">${eur(r.amount)}${r.refund === 'deels' ? `<small>${eur(r.refundAmount)} terug</small>` : ''}</div></div>`;
+  };
 
   $('#v-returns').innerHTML = `
-    <div class="chips">${[['open', 'Lopend'], ['money', 'Wacht op geld / Klarna'], ['all', 'Alles']].map(([k, l]) => `<button class="chip ${returnFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
-    ${list.length ? `<div class="list">${list.map(r => {
-      const st = RET_STATUS[r.status] || ['', ''], rf = REFUND[r.refund] || ['', ''];
-      const ds = daysSince(r.returnDate);
-      const wait = WAITING.includes(r.refund) && ds != null && ds >= 0 ? ` · ${ds === 0 ? 'vandaag' : ds + (ds === 1 ? ' dag' : ' dagen') + ' geleden'}` : '';
-      const back = r.refund === 'ontvangen' && r.refundDate ? ` · terug op ${fmtDate(r.refundDate)}` : r.refund === 'klarna-ok' && r.refundDate ? ` · verrekend op ${fmtDate(r.refundDate)}` : '';
-      const ord = r.orderId && state.orders.find(o => o.id === r.orderId);
-      const items = shortItems(r.item);
-      const kDays = ord && ord.dueDate ? Math.round((parseISO(ord.dueDate) - parseISO(today())) / 864e5) : null;
-      const kPill = r.refund === 'klarna-wacht' && r.status !== 'afgewezen' && ord && ord.dueDate ? `<span class="pill ${kDays <= 7 ? 'orange' : ''}">Check Klarna: betalen vóór ${fmtDate(ord.dueDate)}</span>` : '';
-      return `<div class="item" data-id="${r.id}"><div class="main"><div class="t">${esc(r.shop)}</div>
-        ${items ? `<div class="s">${esc(items)}</div>` : ''}
-        <div class="s wrap"><span class="pill ${st[1]}">${st[0]}</span><span class="pill ${rf[1]}">${rf[0]}</span>${kPill}${followPill(r.tracking, r.carrier)}</div>
-        <div class="s">${fmtDate(r.returnDate)}${wait}${back}${ord ? ` · bestelling ${fmtDate(ord.orderDate)}` : ''}</div></div>
-        <div class="amt num">${eur(r.amount)}${r.refund === 'deels' ? `<small>${eur(r.refundAmount)} terug</small>` : ''}</div></div>`;
-    }).join('')}</div>` : `<div class="emptystate">${state.returns.length ? 'Niets in deze lijst.' : 'Nog geen retouren.<br>Tip: open een bestelling en tik op "Retour aanmelden".'}</div>`}
-    <div class="addrow one"><button class="addbtn2" id="addRet">＋ Retour toevoegen</button></div>
-    <div class="summary" style="margin-top:18px"><div class="row"><div><div class="k">Nog terug te krijgen</div><div class="big num">${eur(owed)}</div></div>
-      <div style="text-align:right"><div class="k">Lopende retouren</div><div class="num" style="font-weight:600">${state.returns.filter(retOpen).length}</div></div></div>
-      ${klarnaSum ? `<div class="k" style="margin-top:10px">Nog te verrekenen in Klarna: <b style="color:var(--ink)" class="num">${eur(klarnaSum)}</b></div>` : ''}</div>`;
-  $('#v-returns').querySelectorAll('.chip').forEach(c => c.onclick = () => { returnFilter = c.dataset.f; render(); });
+    ${act.length ? `<div class="section-h big">Lopend</div><div class="list">${act.map(row).join('')}</div>`
+      : `<div class="emptystate">${state.returns.length ? 'Geen lopende retouren.' : 'Nog geen retouren.<br>Tip: open een bestelling en tik op "Retour aanmelden".'}</div>`}
+    <div class="bottomzone">
+      <div class="summary" style="margin:0 0 10px"><div class="row"><div><div class="k">Nog terug te krijgen</div><div class="big num">${eur(owed)}</div></div>
+        <div style="text-align:right"><div class="k">Lopende retouren</div><div class="num" style="font-weight:600">${act.length}</div></div></div>
+        ${klarnaSum ? `<div class="k" style="margin-top:10px">Nog te verrekenen in Klarna: <b style="color:var(--ink)" class="num">${eur(klarnaSum)}</b></div>` : ''}</div>
+      <div class="addrow one"><button class="addbtn2" id="addRet">＋ Retour toevoegen</button></div>
+      ${state.returns.length ? `<div class="donecard">
+        <button class="fold" id="rArchToggle" ${arch.length ? '' : 'disabled'} aria-expanded="${retArchOpen}"><span class="dh">Afgerond <span class="cnt">(${arch.length})</span></span>${arch.length ? `<span class="foldlink">${retArchOpen ? 'Verbergen ▾' : 'Tonen ›'}</span>` : ''}</button>
+        <div class="prog"><div class="bar"><i style="width:${Math.round(arch.length / state.returns.length * 100)}%"></i></div><span class="num">${arch.length} van ${state.returns.length}</span></div>
+      </div>
+      ${retArchOpen && arch.length ? `<div class="list">${arch.map(row).join('')}</div>` : ''}` : ''}
+    </div>`;
   $('#v-returns').querySelectorAll('.item').forEach(el => el.onclick = () => editReturn(el.dataset.id));
+  $('#v-returns').querySelectorAll('[data-rcheck]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const r = state.returns.find(x => x.id === b.dataset.rcheck);
+    r.archived = !r.archived; save(); render();
+    if (r.archived) { toast(`Retour ${r.shop} afgerond`); celebrate(); } else toast('Weer bij Lopend gezet');
+  });
+  const at = $('#rArchToggle'); if (at) at.onclick = () => { retArchOpen = !retArchOpen; render(); };
   bindFollowPills($('#v-returns'));
   $('#addRet').onclick = () => editReturn(null);
 }
@@ -758,6 +775,7 @@ function editReturn(id, fromOrder) {
 </div>
     ${trackFieldsHTML('r', r.tracking, r.carrier)}
     <div class="field"><label>Status retour</label><select id="r-status">${opt(RET_STATUS, r.status)}</select></div>
+    <label class="toggle">Afgerond (naar archief) <input type="checkbox" id="r-arch" ${r.archived ? 'checked' : ''}></label>
     <div class="field"><label>Geld retour / verrekening</label><select id="r-refund">${opt(REFUND, r.refund)}</select></div>
     <p class="hint" id="r-klarna-hint">Betaald met Klarna? Dan krijg je geen geld terug, maar wordt het bedrag verrekend in de Klarna-app. Kies <b>Verrekend in Klarna</b> zodra het daar klopt.</p>
     <div class="two"><div class="field" id="r-ramt-w"><label>Bedrag terug ontvangen</label><input inputmode="decimal" id="r-ramt" value="${amtStr(r.refundAmount)}" placeholder="0,00"></div>
@@ -802,6 +820,7 @@ function editReturn(id, fromOrder) {
         r.tracking = root.querySelector('#r-track').value.trim(); r.carrier = root.querySelector('#r-carrier').value; r.status = root.querySelector('#r-status').value;
         r.refund = root.querySelector('#r-refund').value; r.refundAmount = parseAmt(root.querySelector('#r-ramt').value);
         r.refundDate = root.querySelector('#r-rdate').value; r.note = root.querySelector('#r-note').value.trim();
+        const wasArch = !!r.archived; r.archived = root.querySelector('#r-arch').checked; if (r.archived && !wasArch && !isNew) setTimeout(celebrate, 150);
         if (r.refund === 'ontvangen' && r.refundAmount == null) r.refundAmount = r.amount;
         if (isNew) state.returns.push(r); else state.returns[state.returns.findIndex(x => x.id === r.id)] = r;
         save(); toast('Retour opgeslagen'); done();
